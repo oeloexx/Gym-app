@@ -206,6 +206,7 @@ nav.tabs svg{width:24px;height:24px;flex:none}
 .wt-card b{display:block;font-family:"Kaushan Script",cursive;font-weight:400;font-size:24px;line-height:1.15;padding-right:4px;background:linear-gradient(100deg,#ffffff,#38bdf8 50%,#e6fbff);-webkit-background-clip:text;background-clip:text;color:transparent;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .wt-card span{display:block;font-size:12px;color:var(--muted)}
 .wt-card em{display:inline-block;margin-top:10px;font-style:normal;font-size:12px;font-weight:800;color:#00151b;background:linear-gradient(100deg,#22d3ee,#e6fbff);padding:5px 10px;border-radius:9px}
+.wt-sh{top:46px!important;font-size:14px}
 .wt-edit{position:absolute;right:8px;top:8px;width:32px;height:32px;border-radius:10px;background:rgba(0,0,0,.35);color:#e8f9ff;font-size:15px}
 .wt-new{display:flex;flex-direction:column;align-items:flex-start;justify-content:center;gap:4px;padding:14px;background:var(--card);border:1.5px dashed rgba(103,232,249,.35);min-height:150px}
 .wt-new i{font-style:normal;width:34px;height:34px;border-radius:11px;background:linear-gradient(135deg,#22d3ee,#e6fbff);color:#00151b;font-weight:800;font-size:20px;display:flex;align-items:center;justify-content:center;margin-bottom:6px}
@@ -1309,7 +1310,7 @@ function wrapBanner(){const t=new Date();if(t.getDate()>7)return "";const pm=cap
   return '<button class="card wban" data-act="wrapped" data-k="m1"><span>🎁</span><div><b>Je '+pm+' Wrapped staat klaar</b><small>Bekijk hoe je maand ging ›</small></div></button>'}
 
 /* ---------- updates ---------- */
-const APP_VERSION="2.5.4";
+const APP_VERSION="2.5.5";
 async function checkUpdate(manual){
   if(location.protocol!=="https:"||location.hostname.endsWith("claude.ai")||location.hostname.includes("claudeusercontent")){if(manual)toast("Updates werken in de app op je beginscherm");return}
   try{
@@ -1551,7 +1552,8 @@ function sheetShare(){const d=S.draft,w=d.w,t=d.t;
     '<button class="shopt" data-act="shImg"><span>📸</span><b>Als afbeelding</b><small>Story voor Instagram of WhatsApp</small></button>'+
     '<button class="shopt" data-act="shTxt"><span>💬</span><b>Als tekst</b><small>Lijstje in een appje</small></button></div>';
   else if(t)h+='<div class="hero" style="text-align:center"><div class="hero-label">Schema</div><div class="sess-dur">'+esc(t.name)+'</div><div class="small muted">'+t.exercises.map(e=>esc(e.name)).join(" · ")+'</div></div>'+
-    '<div class="shopts"><button class="shopt" data-act="shTpl"><span>🔗</span><b>Deel als link</b><small>Je maat opent de link en zet het schema met één tik in zijn eigen app</small></button>'+
+    '<div class="shopts"><button class="shopt main" data-act="shTplView"><span>👀</span><b>Link om te bekijken</b><small>Bijv. voor je vader: hij tikt op de link en ziet alle oefeningen, spiergroepen en sets. Geen app nodig.</small></button>'+
+    '<button class="shopt" data-act="shTpl"><span>🔗</span><b>Link voor zijn eigen app</b><small>Gebruikt hij de app ook? Dan zet hij het schema met één tik bij zijn eigen schema’s</small></button>'+
     '<button class="shopt" data-act="shTplTxt"><span>💬</span><b>Als tekst</b><small>Lijstje met oefeningen en sets</small></button></div>';
   return h+'</div>'}
 function sheetImportTpl(){const t=S.draft;
@@ -1575,9 +1577,10 @@ function viewData(w){const ses=S.sessions.find(x=>(x.workoutIds||[]).includes(w.
   const o={n:w.name||"Training",d:w.date,a:lsGet(NKEY)||"",t:ses?Math.round(ses.dur/60):0,
     e:(w.exercises||[]).map(ex=>{const sets=(ex.sets||[]).filter(s=>num(s.reps));return sets.length?[ex.name,ex.exId||"",muscleOf(ex.name,ex.exId),sets.map(s=>[num(s.kg),num(s.reps)]),prs.has(norm(ex.name))?1:0]:null}).filter(Boolean)};
   return o}
-const viewLink=w=>location.origin+location.pathname+"#v="+b64e(JSON.stringify(viewData(w)));
+const viewLink=(w,o)=>location.origin+location.pathname+"#v="+b64e(JSON.stringify(o||viewData(w)));
+const tplViewData=t=>({s:1,n:t.name||"Schema",a:lsGet(NKEY)||"",e:(t.exercises||[]).map(e=>[e.name,e.exId||"",muscleOf(e.name,e.exId),num(e.sets)||3])});
 const SHG="gym_share_gist";
-async function shortViewLink(w){if(!lsGet(SKT))return null;const data=JSON.stringify(viewData(w)),key=Math.random().toString(36).slice(2,8);
+async function shortViewLink(w,o){if(!lsGet(SKT))return null;const data=JSON.stringify(o||viewData(w)),key=Math.random().toString(36).slice(2,8);
   const mk=async()=>{const g=await gh("/gists",{method:"POST",body:JSON.stringify({description:"Gym app – gedeelde trainingen (alleen te zien via de link)",public:false,files:{"README.md":{content:"Trainingen die gedeeld zijn vanuit de Gym-app. Alleen zichtbaar voor wie de link heeft."}}})});lsSet(SHG,g.id);return g.id};
   let id=lsGet(SHG)||await mk();
   const put=gid=>gh("/gists/"+gid,{method:"PATCH",body:JSON.stringify({files:{[key+".json"]:{content:data}}})});
@@ -1589,6 +1592,16 @@ async function loadViewData(){const h=location.hash;
   const r=await fetch("https://api.github.com/gists/"+m[1],{headers:{Accept:"application/vnd.github+json"}});if(!r.ok)return null;
   const g=await r.json(),f=g.files&&g.files[m[2]+".json"];if(!f)return null;
   if(f.truncated&&f.raw_url)return await (await fetch(f.raw_url)).json();return JSON.parse(f.content)}
+function schemaViewHTML(o,css){
+  const img=x=>{const e=x[1]&&EXBY[x[1]];if(!x[1])return '<span class="ph">🏋️</span>';const src=e&&e.pop?"img/ex/"+x[1]+"_0.jpg":"https://raw.githubusercontent.com/yuhonas/free-exercise-db/main/exercises/"+encodeURIComponent(x[1])+"/0.jpg";
+    return '<img src="'+esc(src)+'" alt="" onerror="this.outerHTML=\'<span class=ph>🏋️</span>\'">'};
+  const nsets=o.e.reduce((a,x)=>a+(num(x[3])||0),0),cnt={};o.e.forEach(x=>cnt[x[2]]=(cnt[x[2]]||0)+(num(x[3])||0));
+  let h=css+'<div class="vw"><div class="vh"><small>'+(o.a?'Schema van '+esc(o.a):'Schema')+'</small><h1>'+esc(o.n)+'</h1>'+
+    '<div class="vs"><div><b>'+o.e.length+'</b><span>oefeningen</span></div><div><b>'+nsets+'</b><span>sets</span></div></div></div>';
+  h+='<div class="vl">Spiergroepen</div><div class="vm">'+Object.entries(cnt).sort((a,b)=>b[1]-a[1]).map(([g,n])=>'<span><i style="background:'+(MCOL[g]||"#94a3b8")+'"></i>'+esc(g)+' · '+n+(n===1?' set':' sets')+'</span>').join("")+'</div>';
+  h+='<div class="vl">Oefeningen</div>';
+  o.e.forEach((x,i)=>{const n=num(x[3])||0;h+='<div class="ve"><div class="vt">'+img(x)+'<div><b>'+(i+1)+'. '+esc(x[0])+'</b><span class="tag" style="background:'+(MCOL[x[2]]||"#94a3b8")+'">'+esc(x[2])+'</span><span class="prb" style="color:#9fb3bd">'+n+(n===1?' set':' sets')+'</span></div></div></div>'});
+  return h+'<div class="vf">💪 Gemaakt met de Gym-app'+(o.a?' van '+esc(o.a):'')+'</div></div>'}
 async function renderViewPage(){let o;try{o=await loadViewData()}catch(e){o=null}
   document.title=o?(o.n+" · "+(o.a||"Training")):"Training";
   const css='<style>body{margin:0;background:#070b0e;color:#e8f4f8;font-family:Inter,system-ui,-apple-system,sans-serif;-webkit-user-select:text;user-select:text}'+
@@ -1605,6 +1618,7 @@ async function renderViewPage(){let o;try{o=await loadViewData()}catch(e){o=null
     'table{width:100%;border-collapse:collapse;font-size:15px}th{font-size:12px;color:#9fb3bd;font-weight:700;text-align:left;padding:8px 14px;background:rgba(255,255,255,.03)}td{padding:9px 14px;border-top:1px solid rgba(255,255,255,.05)}td:first-child,th:first-child{width:56px;color:#9fb3bd}'+
     '.vf{text-align:center;color:#6b7c85;font-size:13px;margin-top:26px}@font-face{font-family:"Kaushan Script";src:url(kaushan-script.woff2) format("woff2");font-display:swap}</style>';
   if(!o||!Array.isArray(o.e)){document.body.innerHTML=css+'<div class="vw"><div class="vh"><h1>Oeps</h1><p>Deze link werkt niet (meer). Vraag of hij hem opnieuw stuurt.</p></div></div>';return}
+  if(o.s){document.body.innerHTML=schemaViewHTML(o,css);document.body.className="";document.body.style.cssText="";return}
   const vol=o.e.reduce((a,x)=>a+x[3].reduce((b,s)=>b+s[0]*s[1],0),0),nsets=o.e.reduce((a,x)=>a+x[3].length,0),prn=o.e.filter(x=>x[4]).length;
   const cnt={};o.e.forEach(x=>cnt[x[2]]=(cnt[x[2]]||0)+x[3].length);
   const date=o.d?new Date(o.d+"T12:00:00").toLocaleDateString("nl-NL",{weekday:"long",day:"numeric",month:"long",year:"numeric"}):"";
@@ -2643,7 +2657,8 @@ function tplCards(){
   let h='<div class="section-label">Mijn schema’s</div><div class="wt-row">';
   h+=l.map(t=>{const ex=(t.exercises||[]),th=ex.slice(0,3).map(e=>exThumb(exFor(e),"wt-th")).join("");
     return '<div class="wt-card"><button class="wt-main" data-act="startTpl" data-id="'+esc(t.id)+'"><div class="wt-ths">'+th+'</div><b>'+esc(t.name)+'</b><span>'+ex.length+(ex.length===1?' oefening':' oefeningen')+'</span><em>▶ Start</em></button>'+
-      '<button class="wt-edit" data-act="editTpl" data-id="'+esc(t.id)+'" aria-label="Schema bewerken">✎</button></div>'}).join("");
+      '<button class="wt-edit" data-act="editTpl" data-id="'+esc(t.id)+'" aria-label="Schema bewerken">✎</button>'+
+      '<button class="wt-edit wt-sh" data-act="shareTplCard" data-id="'+esc(t.id)+'" aria-label="Schema delen">🔗</button></div>'}).join("");
   h+='<button class="wt-card wt-new" data-act="newTpl"><i>+</i><b>Nieuw schema</b><span>bv. Push, Pull of Legs</span></button></div>';
   return h;
 }
@@ -2772,6 +2787,7 @@ document.addEventListener("click",async ev=>{
     case "loadTpl":{const t=getWT().find(x=>x.id===a.dataset.id);if(t){const w=workoutFromTpl(t);d.name=w.name;d.tplId=t.id;d.exercises=w.exercises;renderSheet()}break}
     case "newTpl":openSheet("wtpl",{id:uid(),name:"",exercises:[]});break;
     case "editTpl":{const t=getWT().find(x=>x.id===a.dataset.id);if(t)openSheet("wtpl",clone(t));break}
+    case "shareTplCard":{const t=getWT().find(x=>x.id===a.dataset.id);if(t)openSheet("share",{t:clone(t)});break}
     case "tplSets":{const ex=d.exercises[+a.dataset.i];ex.sets=Math.max(1,Math.min(10,num(ex.sets)+(+a.dataset.d)));renderSheet();break}
     case "tplUp":case "tplDown":{const i=+a.dataset.i,j=act==="tplUp"?i-1:i+1;if(j<0||j>=d.exercises.length)break;[d.exercises[i],d.exercises[j]]=[d.exercises[j],d.exercises[i]];renderSheet();break}
     case "saveTpl":{if(!(d.name||"").trim()){toast("Geef je schema een naam");break}
@@ -2822,6 +2838,8 @@ document.addEventListener("click",async ev=>{
     case "shView":{a.disabled=true;let link=null;try{toast("Link maken…");link=await shortViewLink(d.w)}catch(e){}a.disabled=false;
       if(!link){link=viewLink(d.w);if(!lsGet(SKT))toast("Tip: met sync aan wordt de link veel korter")}
       await shareText((d.w.name||"Training")+" 💪 Tik om te bekijken:\n"+link,d.w.name||"Training");break}
+    case "shTplView":{a.disabled=true;const o=tplViewData(d.t);let link=null;try{toast("Link maken…");link=await shortViewLink(null,o)}catch(e){}a.disabled=false;
+      if(!link)link=viewLink(null,o);await shareText(d.t.name+" 💪 Tik om te bekijken:\n"+link,d.t.name);break}
     case "shTxt":await shareText(workoutText(d.w),d.w.name||"Training");break;
     case "shTpl":{const src=d.t||{name:d.w.name||"Training",exercises:(d.w.exercises||[]).map(e=>({name:e.name,exId:e.exId,sets:(e.sets||[]).filter(s=>num(s.reps)).length||3}))};
       await shareText("💪 Mijn "+src.name+"-schema. Tik op de link om het in je Gym-app te zetten:\n"+tplLink(src),src.name);break}
