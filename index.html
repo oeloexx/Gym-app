@@ -1309,7 +1309,7 @@ function wrapBanner(){const t=new Date();if(t.getDate()>7)return "";const pm=cap
   return '<button class="card wban" data-act="wrapped" data-k="m1"><span>🎁</span><div><b>Je '+pm+' Wrapped staat klaar</b><small>Bekijk hoe je maand ging ›</small></div></button>'}
 
 /* ---------- updates ---------- */
-const APP_VERSION="2.5.3";
+const APP_VERSION="2.5.4";
 async function checkUpdate(manual){
   if(location.protocol!=="https:"||location.hostname.endsWith("claude.ai")||location.hostname.includes("claudeusercontent")){if(manual)toast("Updates werken in de app op je beginscherm");return}
   try{
@@ -2993,6 +2993,22 @@ if(!lsGet("gym_once_water3l")){setWaterGoal(3000);lsSet("gym_once_water3l","1");
   }
   lsSet(K,"1");
 })();
+/* eenmalig: "schema Papa" toevoegen (upper body, machines, 2x per week) */
+if(!lsGet("gym_once_schemapapa")){
+  const l=getWT();
+  if(!l.some(x=>norm(x.name)==="schema papa")){
+    l.push({id:uid(),name:"schema Papa",exercises:[
+      {name:"Chest press machine",exId:"Machine_Bench_Press",sets:3},
+      {name:"Lat pulldown",exId:"Wide-Grip_Lat_Pulldown",sets:3},
+      {name:"Machine row",exId:"Leverage_Iso_Row",sets:3},
+      {name:"Shoulder press machine",exId:"Machine_Shoulder_Military_Press",sets:2},
+      {name:"Reverse pec deck",exId:"Reverse_Machine_Flyes",sets:2},
+      {name:"Biceps curl machine",exId:"Machine_Bicep_Curl",sets:2},
+      {name:"Tricep pushdown",exId:"Triceps_Pushdown",sets:2}]});
+    saveWT(l);render();
+  }
+  lsSet("gym_once_schemapapa","1");
+}
 loadExercises();
 tickRun();
 try{checkShareLink()}catch(e){}
