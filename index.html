@@ -1310,7 +1310,7 @@ function wrapBanner(){const t=new Date();if(t.getDate()>7)return "";const pm=cap
   return '<button class="card wban" data-act="wrapped" data-k="m1"><span>🎁</span><div><b>Je '+pm+' Wrapped staat klaar</b><small>Bekijk hoe je maand ging ›</small></div></button>'}
 
 /* ---------- updates ---------- */
-const APP_VERSION="2.5.5";
+const APP_VERSION="2.5.6";
 async function checkUpdate(manual){
   if(location.protocol!=="https:"||location.hostname.endsWith("claude.ai")||location.hostname.includes("claudeusercontent")){if(manual)toast("Updates werken in de app op je beginscherm");return}
   try{
@@ -3020,12 +3020,23 @@ if(!lsGet("gym_once_schemapapa")){
       {name:"Lat pulldown",exId:"Wide-Grip_Lat_Pulldown",sets:3},
       {name:"Machine row",exId:"Leverage_Iso_Row",sets:3},
       {name:"Shoulder press machine",exId:"Machine_Shoulder_Military_Press",sets:2},
+      {name:"Pec deck",exId:"Butterfly",sets:2},
       {name:"Reverse pec deck",exId:"Reverse_Machine_Flyes",sets:2},
       {name:"Biceps curl machine",exId:"Machine_Bicep_Curl",sets:2},
       {name:"Tricep pushdown",exId:"Triceps_Pushdown",sets:2}]});
     saveWT(l);render();
   }
   lsSet("gym_once_schemapapa","1");
+}
+/* eenmalig: pec deck toevoegen aan "schema Papa" (vlak voor de reverse pec deck, zelfde machine) */
+if(!lsGet("gym_once_papa_pecdeck")){
+  const l=getWT(),t=l.find(x=>norm(x.name)==="schema papa");
+  if(t&&!(t.exercises||[]).some(e=>e.exId==="Butterfly"||norm(e.name)==="pec deck")){
+    const i=t.exercises.findIndex(e=>norm(e.name)==="reverse pec deck");
+    t.exercises.splice(i<0?t.exercises.length:i,0,{name:"Pec deck",exId:"Butterfly",sets:2});
+    saveWT(l);render();
+  }
+  lsSet("gym_once_papa_pecdeck","1");
 }
 loadExercises();
 tickRun();
