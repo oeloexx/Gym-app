@@ -951,6 +951,8 @@ function sheetSettings(){
     '<button class="btn block" data-act="previewWelcome" style="margin-top:10px">✨ Bekijk welkomstscherm</button></div>';
   h+='<div class="section-label">Prestaties</div><div class="card" style="cursor:default"><div class="row between"><span><b>Bewegende achtergrond</b><br><span class="small muted">Mooier, maar kost meer batterij</span></span></div>'+
     '<div class="seg" style="margin-top:10px"><button data-act="fxOff" class="'+(lsGet("gym_fx")?"":"on")+'">Uit (soepelst)</button><button data-act="fxOn" class="'+(lsGet("gym_fx")?"on":"")+'">Aan</button></div></div>';
+  h+='<div class="section-label">Pagina’s</div><div class="card" style="cursor:default"><div class="row between"><span><b>Content-pagina</b><br><span class="small muted">Contentplanner met ideeën en scripts</span></span></div>'+
+    '<div class="seg" style="margin-top:10px"><button data-act="contentOn" class="'+(noContent()?"":"on")+'">Tonen</button><button data-act="contentOff" class="'+(noContent()?"on":"")+'">Verbergen</button></div></div>';
   h+='<div class="section-label">App</div><div class="card" style="cursor:default"><div class="row between" style="margin-bottom:10px"><span>Versie</span><b>'+APP_VERSION+'</b></div>'+
     (S.update?'<button class="btn primary block" data-act="update">✨ Update naar '+esc(S.update.version)+'</button>':'<button class="btn block" data-act="checkUpdate">↻ Zoek naar updates</button>')+'</div>';
   h+='<div class="section-label">Over</div><div class="card small muted" style="cursor:default">Werkt offline. Open de app altijd via het icoon op je beginscherm: dat is waar je gegevens staan. Als je hem in Safari opent, zie je een lege versie.</div>';
@@ -959,6 +961,8 @@ function sheetSettings(){
 
 /* ---------- welcome ---------- */
 const NKEY="gym_name",WKEY="gym_welcome_off",QKEY="gym_quotes";
+/* content-pagina per telefoon aan/uit ("0" = verborgen) */
+function noContent(){return lsGet("gym_content")==="0"}
 const lsGet=k=>{try{return localStorage.getItem(k)||""}catch(e){return ""}};
 const lsSet=(k,v)=>{try{v?localStorage.setItem(k,v):localStorage.removeItem(k)}catch(e){}try{markKV(k)}catch(e){}};
 const QUOTES=[
@@ -1310,7 +1314,7 @@ function wrapBanner(){const t=new Date();if(t.getDate()>7)return "";const pm=cap
   return '<button class="card wban" data-act="wrapped" data-k="m1"><span>🎁</span><div><b>Je '+pm+' Wrapped staat klaar</b><small>Bekijk hoe je maand ging ›</small></div></button>'}
 
 /* ---------- updates ---------- */
-const APP_VERSION="2.5.6";
+const APP_VERSION="2.5.7";
 async function checkUpdate(manual){
   if(location.protocol!=="https:"||location.hostname.endsWith("claude.ai")||location.hostname.includes("claudeusercontent")){if(manual)toast("Updates werken in de app op je beginscherm");return}
   try{
@@ -2185,9 +2189,10 @@ function updateDatalists(){
 
 /* ---------- render main ---------- */
 function render(){
-  const tabs=[["train","Training",ICON.train],["sess","Sessie",ICON.sess],["prog","Progressie",ICON.prog],["meas","Metingen",ICON.meas],["food","Voeding",ICON.food],["content","Content",ICON.content]];
-  const tb=$("#tabs");
-  if(!tb.children.length)tb.innerHTML=tabs.map(([k,l,ic])=>'<button data-tab="'+k+'" aria-label="'+l+'">'+ic+'<span>'+l+'</span></button>').join("");
+  const tabs=[["train","Training",ICON.train],["sess","Sessie",ICON.sess],["prog","Progressie",ICON.prog],["meas","Metingen",ICON.meas],["food","Voeding",ICON.food],["content","Content",ICON.content]].filter(t=>t[0]!=="content"||!noContent());
+  if(S.tab==="content"&&noContent())S.tab="train";
+  const tb=$("#tabs"),tk=tabs.map(t=>t[0]).join();
+  if(!tb.children.length||tb.dataset.k!==tk){tb.innerHTML=tabs.map(([k,l,ic])=>'<button data-tab="'+k+'" aria-label="'+l+'">'+ic+'<span>'+l+'</span></button>').join("");tb.dataset.k=tk}
   tb.querySelectorAll("button").forEach(b=>b.classList.toggle("on",b.dataset.tab===S.tab));
   $("#fab").style.display=S.tab==="content"||S.tab==="food"?"flex":"none";$("#fab").dataset.act=S.tab==="food"?"addFood":"newContent";
   let banner="";
@@ -2268,7 +2273,7 @@ function viewTrain(){
   // next content
   const nxt=S.content.filter(c=>c.status!=="Gepost"&&c.date&&c.date>=t).sort((a,b)=>a.date.localeCompare(b.date))[0];
   const ideas=S.content.filter(c=>c.status==="Idee").length;
-  if(nxt||ideas){h+='<div class="section-label">Content</div><button class="card next" data-tab="content">'+
+  if(!noContent()&&(nxt||ideas)){h+='<div class="section-label">Content</div><button class="card next" data-tab="content">'+
     (nxt?'<div class="row between"><span class="hero-label">Volgende · '+esc(fmtDate(nxt.date,{weekday:"short",day:"numeric",month:"short"}))+'</span><span class="st st-'+esc(nxt.status)+'">'+esc(nxt.status)+'</span></div><div class="w-name" style="margin:6px 0 0">'+esc(nxt.title||"Zonder titel")+'</div>'
         :'<div class="w-name" style="margin:0">'+ideas+(ideas===1?' idee':' ideeën')+' op de plank</div><div class="small muted">Tik om er een in te plannen</div>')+'</button>'}
   // history
@@ -2857,6 +2862,8 @@ document.addEventListener("click",async ev=>{
     case "progGroup":S.progGroup=a.dataset.v;S.progEx=null;render();break;
     case "progPick":{S.progEx=a.dataset.name;const y=window.scrollY;render();window.scrollTo(0,y);const el=$("#progDetail");if(el)el.scrollIntoView({behavior:"smooth",block:"start"});break}
     case "histMore":S.histN=(S.histN||20)+30;render();break;
+    case "contentOn":lsSet("gym_content","1");render();renderSheet();break;
+    case "contentOff":lsSet("gym_content","0");render();renderSheet();break;
     case "fxOn":lsSet("gym_fx","1");document.documentElement.classList.add("fx");renderSheet();break;
     case "fxOff":lsSet("gym_fx","");document.documentElement.classList.remove("fx");renderSheet();break;
     case "streak":openSheet("streak",{});break;
@@ -2993,9 +3000,11 @@ if(/^#[vg]=/.test(location.hash)){fetch("exercises.json").then(r=>r.json()).then
 if(lsGet("gym_fx"))document.documentElement.classList.add("fx");
 render();
 Store.init();
+/* content-pagina: eenmalig bepalen. Nieuwe installatie (bv. papa) = verborgen, jouw telefoon met data = zichtbaar */
+if(!lsGet("gym_content")){const fresh=!S.workouts.length&&!S.sessions.length&&!lsGet(NKEY)&&!S.content.some(c=>!String(c.id).startsWith("idee-"));lsSet("gym_content",fresh?"0":"1");render()}
 /* eenmalig: 3 content-ideeën (scripts) toevoegen; vaste u zodat eigen bewerkingen altijd winnen */
 try{const IDEAS=[{"id": "idee-script1", "title": "Dit had ik graag eerder geweten (fouten jaar 1)", "hook": "5 dingen die ik in mijn eerste jaar in de sportschool fout deed — nummer 3 kostte me maanden vooruitgang.", "notes": "Beat 1 – Ego liften: te zwaar gewicht, foute vorm. Laat kort zien hoe het eruitziet vs. goede vorm.\nBeat 2 – Verkeerde grip bij [oefening] — en wat wel werkt.\nBeat 3 – Nooit om een spot durven vragen — en waarom dat je juist tegenhoudt.\nBeat 4 – Geen straps bij pull-oefeningen: grip gaf het eerder op dan de rug/lats.\nBeat 5 – Fouten met gewicht/reps/rust: te snel opbouwen of te weinig rust.\n\nCTA – \"Welke herken jij van jezelf? Zet 'm in de comments.\"", "status": "Idee", "format": "Reel", "platform": "", "date": "", "createdAt": 1764000000000, "u": 1764000000000}, {"id": "idee-script2", "title": "Neef-verhaal (mentor-moment)", "hook": "Mijn neef zei ooit iets tegen me dat mijn hele leven veranderde.", "notes": "Setup – Kort: hoe je eruitzag/voelde toen je zwaarder was, schaamte op het strand.\nDe kern – Wat je neef precies zei/deed (voeding- en trainingsadvies). Houd het concreet, 1-2 zinnen quote-gevoel.\nDe omslag – Wat je daarna deed, en hoe dat voelde na de eerste weken/maanden.\nReflectie – Waarom je dit nu deelt: je wilt voor anderen zijn wat hij voor jou was.\n\nCTA – \"Als iemand jou ooit zo'n zetje gaf — tag diegene.\" of \"Stuur dit door naar iemand die het nodig heeft.\"", "status": "Idee", "format": "Reel", "platform": "", "date": "", "createdAt": 1764000000001, "u": 1764000000001}, {"id": "idee-script3", "title": "Educatief: oefening in 20 sec", "hook": "Doe jij [oefening] zo? Dan laat je spierpijn liggen — niet gains.", "notes": "Fout – Laat de veelgemaakte fout zien (1-2 sec clip).\nFix – Laat de juiste uitvoering zien, met 1 kernpunt erbij als tekst op scherm.\nWaarom – Korte uitleg waarom dit beter is (spiergroep, blessurerisico, etc.).\n\nCTA – \"Probeer dit de volgende keer en laat weten of je het verschil voelt.\"", "status": "Idee", "format": "Reel", "platform": "", "date": "", "createdAt": 1764000000002, "u": 1764000000002}],del=(jget(SKD,{}).content)||{};let add=0;
-  for(const x of IDEAS)if(!S.content.some(c=>c.id===x.id)&&!del[x.id]){S.content.push(x);add++}
+  for(const x of IDEAS)if(!noContent()&&!S.content.some(c=>c.id===x.id)&&!del[x.id]){S.content.push(x);add++}
   if(add){Store.persist();DATAV++;render();scheduleSync()}}catch(e){}
 /* vergrendeling is verwijderd: oude instellingen opruimen */
 ["gym_lock_on","gym_lock_pin","gym_lock_salt","gym_lock_cred","gym_lock_after","gym_lock_fails","gym_lock_len"].forEach(k=>{try{localStorage.removeItem(k)}catch(e){}});
